@@ -74,12 +74,16 @@ implementation
 
 function TBaseDataType.SetAttribute(Tag: LongWord; AValue: PtrUInt): PtrUInt;
 begin
-  Result := SetDTAttrs(FDTObj, nil ,nil ,[Tag, AValue, TAG_END]);
+  Result := 0;
+  if Assigned(FDTObj) then
+    Result := SetDTAttrs(FDTObj, nil ,nil ,[Tag, AValue, TAG_END]);
 end;
 
 function TBaseDataType.GetAttribute(Tag: LongWord): PtrUInt;
 begin
-  GetDTAttrs(FDTObj, [Tag, AsTag(@Result), TAG_END]);
+  Result := 0;
+  if Assigned(FDTObj) then
+    GetDTAttrs(FDTObj, [Tag, AsTag(@Result), TAG_END]);
 end;
 
 procedure TBaseDataType.ClearDTObject;
@@ -127,7 +131,7 @@ procedure TPictureDataType.SetPrecision(AValue: LongWord);
 begin
   FPrecision := AValue;
   if HasDTObject then
-    SetAttribute(OBP_Precision, AsTag(Precision_Image));
+    SetAttribute(OBP_Precision, AsTag(FPrecision));
 end;
 
 procedure TPictureDataType.ClearDTObject;
@@ -168,7 +172,7 @@ begin
     PDTA_Remap, AsTag(FRemap),
     PDTA_DestMode, PMODE_V43,
     PDTA_Screen, AsTag(FScr),
-    OBP_Precision, Precision_Image,
+    OBP_Precision, FPrecision,
     TAG_END, TAG_END]);
   if not Assigned(FDTObj) then
     Exit;
@@ -178,7 +182,7 @@ begin
     PDTA_DestBitMap, AsTag(@FBitmap),
     PDTA_BitMapHeader,AsTag(@FBitmapHeader),
   TAG_END]);
-  if not Assigned(FBitmap) and not Assigned(FBitmapHeader) then
+  if not Assigned(FBitmap) or not Assigned(FBitmapHeader) then
     Exit;
 
   FDrawHandle := ObtainDTDrawInfoA(FDTObj, nil);
@@ -194,6 +198,8 @@ var
   Fh: BPTR;
 begin
   Result := False;
+  if not Assigned(FDTObj) then
+    Exit;
   Msg.MethodID := DTM_WRITE;
   Msg.dtw_GInfo := nil;
   FName := AFilename;
@@ -278,7 +284,8 @@ begin
   SetDTAttrs(FDTObj, nil, nil, [
      DTA_NominalHoriz, AWidth,
      DTA_NominalVert,  AHeight,
-     PDTA_SourceMode,  PMODE_V43
+     PDTA_SourceMode,  PMODE_V43,
+     TAG_END
     ]);
   //
   bpa.MethodID := PDTM_WRITEPIXELARRAY;
@@ -295,7 +302,7 @@ begin
   if Res = 0 then
     Exit;
 
-  DoDTMethod(FDTObj, nil, nil, [DTM_CLEARSELECTED, 0]);
+  DoDTMethod(FDTObj, nil, nil, [DTM_CLEARSELECTED]);
 
   DoMethod(FDTObj, [DTM_PROCLAYOUT, 0 , 1]);
 
@@ -303,7 +310,7 @@ begin
     PDTA_DestBitMap, AsTag(@FBitmap),
     PDTA_BitMapHeader,AsTag(@FBitmapHeader),
     TAG_END]);
-  if not Assigned(FBitmap) and not Assigned(FBitmapHeader) then
+  if not Assigned(FBitmap) or not Assigned(FBitmapHeader) then
     Exit;
 
   FDrawHandle := ObtainDTDrawInfoA(FDTObj, nil);
