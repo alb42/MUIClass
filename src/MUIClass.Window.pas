@@ -16,6 +16,8 @@ type
   TAppDropEvent = procedure(Sender: TObject; x,y: LongInt; Files: array of string) of object;
 
 
+  { TMUIWindow }
+
   TMUIWindow = class(TMUIWithParent)
   private
     property Parent;
@@ -106,6 +108,7 @@ type
     procedure CreateObject; override;
     procedure AfterCreateObject; override;
     procedure DestroyObject; override;
+    procedure ClearObject; override;
 
     procedure AddChild(AChild: TMUINotify); override;
     procedure RemoveChild(AChild: TMUINotify); override;
@@ -205,7 +208,6 @@ begin
   FBorderless := False;
   FCloseGadget := True;
   FDefaultObject := nil;
-  FCloseGadget := True;
   FDepthGadget := True;
   FDragBar := True;
   FLeftEdge := MUIV_Window_LeftEdge_Centered;
@@ -256,7 +258,7 @@ begin
   if not FCloseGadget then
     ATagList.AddTag(MUIA_Window_CloseGadget, AsTag(FCloseGadget));
   if Assigned(FDefaultObject) then
-    ATagList.AddTag(MUIA_Window_DefaultObject, AsTag(FDefaultObject));
+    ATagList.AddTag(MUIA_Window_DefaultObject, AsTag(FDefaultObject.MUIObj));
   if not FDepthGadget then
     ATagList.AddTag(MUIA_Window_DepthGadget, AsTag(FDepthGadget));
   if not FDragBar then
@@ -286,7 +288,7 @@ begin
     ATagList.AddTag(MUIA_Window_ScreenTitle, AsTag(PChar(FScreenTitle)));
   if not FSizeGadget then
     ATagList.AddTag(MUIA_Window_SizeGadget, AsTag(FSizeGadget));
-  if not FSizeRight then
+  if FSizeRight then
     ATagList.AddTag(MUIA_Window_SizeRight, AsTag(FSizeRight));
   if FTitle <> '' then
     ATagList.AddTag(MUIA_Window_Title, AsTag(PChar(FTitle)));
@@ -310,6 +312,7 @@ var
 begin
   if not Assigned(FMUIObj) then
   begin
+    TagList.Clear;
     BeforeCreateObject;
     //
     // Create the GroupObject
@@ -335,7 +338,16 @@ procedure TMUIWindow.DestroyObject;
 begin
   if Assigned(FMenuStrip) then
     FMenuStrip.ClearObject;
+  FGroupObj := nil;
   inherited;
+end;
+
+procedure TMUIWindow.ClearObject;
+begin
+  if Assigned(FMenuStrip) then
+    FMenuStrip.ClearObject;
+  FGroupObj := nil;
+  inherited ClearObject;
 end;
 
 function ActivateFunc(Hook: PHook; Obj: PObject_; Msg: Pointer): PtrInt;
@@ -416,13 +428,18 @@ begin
   Files := [];
   Result := 0;
   PApp := PAppMessage(Msg^);
+  if not Assigned(PApp) then
+    Exit;
   ArgList := PApp^.am_ArgList;
   Buf := AllocMem(257);
-  SetLength(Files, Papp^.am_NumArgs);
-  for i := 1 to Papp^.am_NumArgs do
+  SetLength(Files, PApp^.am_NumArgs);
+  for i := 1 to PApp^.am_NumArgs do
   begin
-    NameFromLock(ArgList^[i].wa_Lock, Buf, 256);
-    Files[i - 1] := IncludeTrailingPathDelimiter(Buf) + ArgList^[i].wa_Name;
+    FillChar(Buf^, 257, #0);
+    if NameFromLock(ArgList^[i].wa_Lock, Buf, 256) then
+      Files[i - 1] := IncludeTrailingPathDelimiter(Buf) + ArgList^[i].wa_Name
+    else
+      Files[i - 1] := ArgList^[i].wa_Name
   end;
   FreeMem(Buf);
   //
@@ -452,7 +469,7 @@ begin
   begin
     FOpen := AOpen;
     // we try to open but not created until now -> try to create it now
-    if AOpen and not HasObj then
+    if MUIApp.HasObj and AOpen and not HasObj then
     begin
       Parent := nil; // no parent!
       CreateObject; // Create
