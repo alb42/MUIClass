@@ -52,6 +52,7 @@ type
   TMUITreeView = class(TMUIGroup)
   private
     FNormFont: PTextFont;
+    FIsMuiFont: Boolean;
     FDontUseNorm: Boolean;
     FOnNodeClick: TNotifyEvent;
     FOnNodeDblClick: TNotifyEvent;
@@ -125,7 +126,7 @@ var
   LocalRect: TRect;
   DB: TDrawBuffer;
   TextAttr: TTextAttr;
-  MaxX: Integer;
+  MaxX, i: Integer;
 
   procedure DrawChilds(LocalIndent: Integer; NodeList: TMUITreeNodeList);
   var
@@ -185,6 +186,8 @@ var
   end;
 
 begin
+  if (DrawRect.Width <= 0) or (DrawRect.Height <= 0) then
+    Exit;
   DB := TDrawBuffer.Create(DrawRect.Width, DrawRect.Height, RP^.Bitmap^.Depth);
   try
     LocalRP := DB.RP;
@@ -195,6 +198,7 @@ begin
     if not FDontUseNorm and not Assigned(FNormFont) then
     begin
       FNormFont := OpenMUIFont(fkNormal);
+      FIsMuiFont := Assigned(FNormFont);
       if not Assigned(FNormFont) then
       begin
         if Assigned(RP^.Font) then
@@ -220,6 +224,8 @@ begin
     Y := FTextHeight - YStart;
     XStart := -FHScroller.First;
     MaxX := 20;
+    for i := 0 to FAllNodes.Count - 1 do
+      FAllNodes[i].FTextRect := TRect.Empty;
     DrawChilds(20, FNodes);
     FVScroller.Entries := y + YStart + FTextHeight;
     FVScroller.Visible := LocalRect.Height;
@@ -283,8 +289,15 @@ begin
       else
       begin
         Idx := FAllNodes.IndexOf(FSelectedNode);
-        if Idx > 0 then
-          SelectedNode := FAllNodes[Idx - 1];
+        while Idx > 0 do
+        begin
+          Idx := Idx - 1;
+          if not FAllNodes[Idx].FTextRect.IsEmpty then
+          begin
+            SelectedNode := FAllNodes[Idx];
+            Break;
+          end;
+        end;
       end;
     end;
     77: begin // down
@@ -295,8 +308,15 @@ begin
       else
       begin
         Idx := FAllNodes.IndexOf(FSelectedNode);
-        if (Idx >= 0) and (Idx < FAllNodes.Count - 1) then
-          SelectedNode := FAllNodes[Idx + 1];
+        while Idx < FAllNodes.Count - 1 do
+        begin
+          Idx := Idx + 1;
+          if not FAllNodes[Idx].FTextRect.IsEmpty then
+          begin
+            SelectedNode := FAllNodes[Idx];
+            Break;
+          end;
+        end;
       end;
     end;
     78: begin // Right
@@ -490,6 +510,7 @@ begin
   FDontUseNorm := False;
   FUpdating := False;
   FNormFont := nil;
+  FIsMuiFont := False;
   FSelectedNode := nil;
   FNodes := TMUITreeNodeList.Create(True);
   FAllNodes := TMUITreeNodeList.Create(False);
@@ -549,7 +570,13 @@ end;
 destructor TMUITreeView.Destroy;
 begin
   FDrawPanel.ContextMenu := nil;
-  CloseMUIFont(FNormFont);
+  if Assigned(FNormFont) then
+  begin
+    if FIsMuiFont then
+      CloseMUIFont(FNormFont)
+    else
+      CloseFont(FNormFont);
+  end;
   FNodes.Clear;
   FNodes.Free;
   FAllNodes.Free;
