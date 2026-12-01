@@ -354,8 +354,12 @@ begin
 end;
 
 procedure TDrawBuffer.DrawImage(x,y: Integer; SrcRP: PRastPort);
+var
+  w, h: LongInt;
 begin
-  ClipBlit(SrcRP, 0, 0, FRP, x, y, SrcRP^.Bitmap^.BytesPerRow div 8 * SrcRP^.Bitmap^.Depth , SrcRP^.Bitmap^.Rows, $00C0);
+  w := GetBitMapAttr(SrcRP^.Bitmap, BMA_WIDTH);
+  h := GetBitMapAttr(SrcRP^.Bitmap, BMA_HEIGHT);
+  ClipBlit(SrcRP, 0, 0, FRP, x, y, w , h, $00C0);
 end;
 
 procedure TDrawBuffer.DrawToRastPort(x, y: Integer; DestRP: PRastPort);
@@ -552,7 +556,7 @@ begin
   // now add the values specific to our object. note that we
   // indeed need to *add* these values, not just set them!
   msg^.MinMaxInfo^.MinWidth  := msg^.MinMaxInfo^.MinWidth + FMinWidth;
-  msg^.MinMaxInfo^.DefWidth  := msg^.MinMaxInfo^.DefWidth + FDefHeight;
+  msg^.MinMaxInfo^.DefWidth  := msg^.MinMaxInfo^.DefWidth + FDefWidth;
   msg^.MinMaxInfo^.MaxWidth  := IfThen(msg^.MinMaxInfo^.MaxWidth + FMaxWidth >= MUI_MAXMAX, MUI_MAXMAX, msg^.MinMaxInfo^.MaxWidth + FMaxWidth);
 
   msg^.MinMaxInfo^.MinHeight := msg^.MinMaxInfo^.MinHeight + FMinHeight;
@@ -770,7 +774,10 @@ begin
         ie.ie_SubClass := 0;
         ie.ie_Code := Code;
         ie.ie_Qualifier := Qual and (not (IEQUALIFIER_CONTROL or IEQUALIFIER_LALT));
-        ie.ie_position.ie_addr := PPointer(IAddr)^;
+        if Assigned(IAddr) then
+          ie.ie_position.ie_addr := PPointer(IAddr)^
+        else
+          ie.ie_position.ie_addr := nil;
         ie.ie_NextEvent := nil;
         MapRawKey(@ie, @Buff[0], 1, nil);
         // send message
