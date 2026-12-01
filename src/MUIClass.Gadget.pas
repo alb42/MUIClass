@@ -81,18 +81,19 @@ type
     FEntries: Integer;
     FFirst: Integer;
     FOnFirstChange: TNotifyEvent;
-    FHoriz: Boolean;
     FVisible: Integer;
     FUseWinBorder: Integer;
     procedure SetEntries(AValue: Integer);
     function GetFirst: Integer;
     procedure SetFirst(AValue: Integer);
-    procedure SetHoriz(AValue: Boolean);
     procedure SetVisible(AValue: Integer);
     procedure SetUseWinBorder(AValue: Integer);
   protected
+    FHoriz: Boolean;
     procedure GetCreateTags(var ATagList: TATagList); override;
     procedure AfterCreateObject; override;
+
+    procedure SetHoriz(AValue: Boolean); virtual;
   public
     constructor Create; override;
     procedure CreateObject; override;
@@ -113,7 +114,7 @@ type
   TMUIScrollbar = class(TMUIProp)
   private
     FType: Integer; //* Default
-    procedure SetHoriz(AValue: Boolean);
+    procedure SetHoriz(AValue: Boolean); override;
     procedure SetType(AValue: Integer);
   protected
     procedure GetCreateTags(var ATagList: TATagList); override;
@@ -122,7 +123,6 @@ type
   public
     constructor Create; override;
     procedure CreateObject; override;
-    property Horiz: Boolean read FHoriz write SetHoriz;
   published
     property SType: Integer read FType write SetType default MUIV_Scrollbar_Type_Default; //I MUIV_Scrollbar_Type_*
   end;
@@ -331,7 +331,7 @@ end;
 
 function TMUIString.GetInteger: Integer;
 begin
-  Result := 0;
+  Result := FInteger;
   if HasObj then
     Result := GetIntValue(MUIA_String_Integer);
 end;
@@ -401,7 +401,7 @@ begin
     ATagList.AddTag(MUIA_Prop_First, AsTag(FFirst));
   if FVisible > 0 then
     ATagList.AddTag(MUIA_Prop_Visible, AsTag(FVisible));
-  if FUseWinBorder > MUIV_Prop_UseWinBorder_None then
+  if FUseWinBorder <> MUIV_Prop_UseWinBorder_None then
     ATagList.AddTag(MUIA_Prop_UseWinBorder, AsTag(FUseWinBorder));
 end;
 
@@ -559,9 +559,9 @@ begin
   begin
     // Nasty hack, because Amiga MUI has a big bug, that it do not accept
     // these Values as I but they are... so we set them here ;-)
-    SetValue(MUIA_Prop_Entries, AsTag(Entries));
-    SetValue(MUIA_Prop_Visible, AsTag(Visible));
-    SetValue(MUIA_Prop_First, AsTag(First));
+    SetValue(MUIA_Prop_Entries, AsTag(FEntries));
+    SetValue(MUIA_Prop_Visible, AsTag(FVisible));
+    SetValue(MUIA_Prop_First, AsTag(FFirst));
     FFirstOpen := False;
   end;
 end;
