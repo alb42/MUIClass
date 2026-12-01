@@ -783,7 +783,7 @@ begin
   if FFramePhantomHoriz <> AValue then
   begin
     if Assigned(FMUIObj) then
-      ComplainIOnly(Self, 'MUIA_FFramePhantomHoriz', BoolToStr(AValue, True))
+      ComplainIOnly(Self, 'MUIA_FramePhantomHoriz', BoolToStr(AValue, True))
     else
       FFramePhantomHoriz := AValue;
   end;
@@ -1033,7 +1033,7 @@ begin
   if FShowSelState <> AValue then
   begin
     if Assigned(FMUIObj) then
-      ComplainIOnly(Self, 'MUIA_FShowSelState', BoolToStr(AValue, True))
+      ComplainIOnly(Self, 'MUIA_ShowSelState', BoolToStr(AValue, True))
     else
       FShowSelState := AValue;
   end;
@@ -1239,7 +1239,7 @@ begin
   Frame := MUIV_Frame_Gauge;
   //
   FCurrent := 0;
-  FMAx := 0;
+  FMax := 0;
   FDivide := 0;
   FInfoText := '';
   FHoriz := False;
@@ -1336,7 +1336,7 @@ end;
 procedure TMUIScale.GetCreateTags(var ATagList: TATagList);
 begin
   inherited;
-  if FHoriz then
+  if not FHoriz then
     ATagList.AddTag(MUIA_Scale_Horiz, AsTag(FHoriz));
 end;
 
@@ -1494,7 +1494,7 @@ begin
   FContents := AContents;
   FHiChar := #0;
   FPreParse := '';
-  FSetMax := False;
+  FSetMin := False;
   FSetMax := False;
   FSetVMax := True;
 end;
@@ -1513,7 +1513,7 @@ begin
   if FSetMin then
     ATagList.AddTag(MUIA_Text_SetMin, AsTag(FSetMin));
   if not FSetVMax then
-    ATagList.AddTag(MUIA_Text_SetMax, AsTag(FSetVMax));
+    ATagList.AddTag(MUIA_Text_SetVMax, AsTag(FSetVMax));
 end;
 
 
@@ -1706,6 +1706,7 @@ end;
 
 procedure TMUIPopPen.GetCreateTags(var ATagList: TATagList);
 begin
+  inherited;
   if FWinTitle <> '' then
     ATagList.AddTag(MUIA_Window_Title, AsTag(PChar(FWinTitle)));
 end;
@@ -1826,7 +1827,8 @@ end;
 constructor TMUIBarTitle.Create;
 begin
   inherited Create;
-
+  HBar := True;
+  FixHeight := 1;
 end;
 
 constructor TMUIBarTitle.Create(ALabel: string);
@@ -1894,8 +1896,11 @@ end;
 procedure TSpecDesc.SetString(AText: string);
 begin
   FText := AText;
-  FSpec := {%H-}PtrInt(@FText[1]);
-  FIsSet := True;
+  if Length(FText) > 0 then
+  begin
+    FSpec := {%H-}PtrInt(@FText[1]);
+    FIsSet := True;
+  end;
 end;
 
 procedure TSpecDesc.SetFSpec(ASpec: PtrInt);
