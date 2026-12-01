@@ -326,6 +326,8 @@ end;
 
 function TMUIGrid.NumToColRow(Num: Integer): Types.TPoint;
 begin
+  if FNumCols = 0 then
+    Exit;
   Result.Y := Num div FNumCols;
   Result.X := Num mod FNumCols;
 end;
@@ -334,9 +336,12 @@ procedure TMUIGrid.AddToRedraw(ACol, ARow: Integer);
 var
   Value: Integer;
 begin
-  Value := ColRowToNum(ACol, ARow);
-  if ToRedraw.IndexOf(Value) < 0 then
-    ToRedraw.Add(Value);
+  if (ACol >= 0) and (ARow >= 0) then
+  begin
+    Value := ColRowToNum(ACol, ARow);
+    if ToRedraw.IndexOf(Value) < 0 then
+      ToRedraw.Add(Value);
+  end;
 end;
 
 procedure TMUIGrid.RedrawCell(ACol, ARow: Integer);
@@ -420,6 +425,8 @@ procedure TMUIGrid.DoDrawObject(Sender: TObject; Rp: PRastPort; DrawRect: TRect)
 var
   ARect: TRect;
 begin
+  if (DrawRect.Width <= 0) or (DrawRect.Height <= 0) then
+    Exit;
   if not Assigned(IDB) or (IDB.Width <> DrawRect.Width) or (IDB.Height <> DrawRect.Height) then
   begin
     IDB.Free;
@@ -812,7 +819,7 @@ begin
       mmMoveRow:
       begin
         MouseMode := mmIdle;
-        MousePos := Point(X, Max(Y, StartPos.Y) + MouseDist.Y);
+        MousePos := Point(X, Max(Y, StartPos.X) + MouseDist.Y);
         NVal := MousePos.Y - StartPos.X;
         if Abs(NVal - CellHeight[StartPos.Y]) > 2 then
           CellHeight[StartPos.Y] := NVal
@@ -864,6 +871,7 @@ begin
         FSelectionList.Add(ColRowToNum(x,y));
     end;
   end;
+  DA.RedrawObject;
 end;
 
 procedure TMUIStrGrid.SetCol(ACol: Integer);
@@ -913,6 +921,8 @@ begin
       CursorRight: CC := Point(FCol + 1, FRow);
       CursorLeft: CC := Point(FCol - 1, FRow);
     end;
+    CC.X := EnsureRange(CC.X, FFixedCols, FNumCols - 1);
+    CC.Y := EnsureRange(CC.Y, FFixedRows, FNumRows - 1);
     SelectAll(False);
     St.X := Min(CC.X, StartPos.X);
     ST.Y := Min(CC.Y, StartPos.Y);
@@ -1033,7 +1043,7 @@ begin
   s := '';
   for y := MinP.Y to MaxP.Y do
   begin
-    for x := MinP.X to MaxP.Y do
+    for x := MinP.X to MaxP.X do
     begin
       if x = MinP.X then
         s := s + Cells[x,y]
@@ -1055,6 +1065,8 @@ end;
 
 
 procedure TMUIStrGrid.DoSetFocus(ACol, ARow: Integer);
+var
+  i: Integer;
 begin
   if (ACol < FNumCols) and (ACol >= FFixedCols) and (ARow < FNumRows) and (ARow >= FFixedRows) and ((ACol <> FCol) or (ARow <> FRow))then
   begin
@@ -1064,17 +1076,17 @@ begin
       Cells[FCol, FRow] := FEditText;
     end;
     AddToRedraw(FCol, FRow);
-    if FFixedCols > 0 then
-      AddToRedraw(0, FRow);
-    if FFixedRows > 0 then
-      AddToRedraw(FCol, 0);
+    for i := 0 to FFixedCols - 1 do
+      AddToRedraw(i, FRow);
+    for  i := 0 to FFixedRows - 1 do
+      AddToRedraw(FCol, i);
     FRow := ARow;
     FCol := ACol;
     AddToRedraw(FCol, FRow);
-    if FFixedCols > 0 then
-      AddToRedraw(0, FRow);
-    if FFixedRows > 0 then
-      AddToRedraw(FCol, 0);
+    for i := 0 to FFixedCols - 1 do
+      AddToRedraw(i, FRow);
+    for i := 0 to FFixedRows - 1 do
+      AddToRedraw(FCol, i);
     FStrings[FCol, FRow].Selected := True;
     if FSelectionList.IndexOf(ColRowToNum(FCol, FRow)) < 0 then
       FSelectionList.Add(ColRowToNum(FCol, FRow));
