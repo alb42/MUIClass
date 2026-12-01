@@ -140,6 +140,9 @@ begin
   with TMUINumericButton.Create do
   begin
     OnValueChange := @NumChanged;
+    Min := 0;
+    Max := 50;
+    Value := 42;
     Parent := Pnl;
   end;
 
