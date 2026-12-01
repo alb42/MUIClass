@@ -586,7 +586,7 @@ var
   i: Integer;
 begin
   for i := 0 to FChilds.Count - 1 do
-    FChilds[i].DestroyObject;
+    FChilds[i].ClearObject;
   inherited;
 end;
 
@@ -803,7 +803,8 @@ destructor TMUIApplication.Destroy;
 var
   i: Integer;
 begin
-  FreeDiskObject(FMyDiskObject);
+  if Assigned(FMyDiskObject) then
+    FreeDiskObject(FMyDiskObject);
   FMenuStrip.Free;
   for i := 0 to FToDestroy.Count - 1 do
     FToDestroy[i].Free;
