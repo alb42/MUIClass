@@ -305,7 +305,7 @@ type
     procedure CreateObject; override;
     // Methods
     function Attempt: Boolean;
-    function AtteptShared: Boolean;
+    function AttemptShared: Boolean;
     procedure Obtain;
     procedure ObtainShared;
     procedure Release;
@@ -815,6 +815,10 @@ begin
   end;
   FTimerList.Free;
 
+  for i := 0 to High(FMUICmd) do
+    if Assigned(FMUICmd[i].mc_Hook) then
+      Dispose(FMUICmd[i].mc_Hook);
+
   if Assigned(FAREXXPort) then
   begin
     RemPort(FAREXXPort);
@@ -1241,7 +1245,9 @@ var
   i: Integer;
 begin
   for i := 0 to High(FMUICmd) do
-    Dispose(FMUICmd[i].mc_Hook);
+    if Assigned(FMUICmd[i].mc_Hook) then
+      Dispose(FMUICmd[i].mc_Hook);
+  //
   SetLength(FMUICmd, Length(FAREXXCommands) + 1);
   FillChar(FMUICmd[0], Length(FMUICmd) * SizeOf(TMUI_Command), #0);
   for i := 0 to High(FAREXXCommands) do
@@ -1430,7 +1436,7 @@ begin
   if AValue <> FTitle then
   begin
     if Assigned(FMUIObj) then
-      ComplainIOnly(Self, 'MUIA_Application_Title', Title)
+      ComplainIOnly(Self, 'MUIA_Application_Title', AValue)
     else
       FTitle := Copy(AValue, 1, 30);
   end;
@@ -1441,7 +1447,7 @@ begin
   if AValue <> FVersion then
   begin
     if Assigned(FMUIObj) then
-      ComplainIOnly(Self, 'MUIA_Application_Version', Version)
+      ComplainIOnly(Self, 'MUIA_Application_Version', AValue)
     else
       FVersion := AValue;
   end;
@@ -1526,7 +1532,7 @@ var
   Win: PObject_;
 begin
   Win := nil;
-  if Assigned(Win) then
+  if Assigned(Window) then
     Win := Window.MUIObj;
   if HasObj then
     DoMethod(FMUIObj, [MUIM_Application_ShowHelp, AsTag(Win), AsTag(PChar(HelpFileName)), AsTag(PChar(Node)), LineNum]);
@@ -1641,7 +1647,7 @@ begin
     Result := Boolean(DoMethod(MUIObj, [MUIM_Semaphore_Attempt]));
 end;
 
-function TMUISemaphore.AtteptShared: Boolean;
+function TMUISemaphore.AttemptShared: Boolean;
 begin
   Result := False;
   if HasObj then
@@ -1730,7 +1736,7 @@ function TMUIDataspace.Merge(DS: TMUIDataSpace): Integer;
 begin
   Result := 0;
   if HasObj and DS.HasObj then
-    Result := DoMethod(MUIObj, [MUIM_Dataspace_Add, AsTag(DS.MUIObj)]);
+    Result := DoMethod(MUIObj, [MUIM_Dataspace_Merge, AsTag(DS.MUIObj)]);
 end;
 
 function TMUIDataspace.ReadIFF(IFFHandle: Pointer): Integer;
