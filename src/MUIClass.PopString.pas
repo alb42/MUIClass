@@ -45,7 +45,7 @@ type
     procedure Close(Result: Boolean);
     // Fields
   published
-    property Toggle: Boolean read FToggle write SetToggle;           //
+    property Toggle: Boolean read FToggle write SetToggle default False;
     property Button: TMUIArea read FButton write SetButton;          //I
     property StringObj: TMUIString read FString write SetString;     //I
     //Events
@@ -132,6 +132,7 @@ begin
   FButton := nil;
   FString := nil;
   OpenHook := nil;
+  CloseHook := nil;
 end;
 
 destructor TMUIPopString.Destroy;
@@ -299,6 +300,11 @@ begin
       MH_SetHook(OpenHook^, @OpenFunc, Self);
       if HasObj then
         SetValue(MUIA_PopString_OpenHook, AsTag(OpenHook));
+    end
+    else
+    begin
+      if HasObj then
+        SetValue(MUIA_PopString_OpenHook, AsTag(nil));
     end;
   end;
 end;
@@ -307,7 +313,7 @@ function CloseFunc(Hook: PHook; Obj: PObject_; Msg: Pointer): PtrInt;
 type
   TCloseMsg = record
     S: PObject_;
-    Res: Integer;
+    Res: PtrInt;
   end;
 var
   CMsg: ^TCloseMsg;
@@ -341,6 +347,11 @@ begin
       MH_SetHook(CloseHook^, @CloseFunc, Self);
       if HasObj then
         SetValue(MUIA_PopString_CloseHook, AsTag(CloseHook));
+    end
+    else
+    begin
+      if HasObj then
+        SetValue(MUIA_PopString_CloseHook, AsTag(nil));
     end;
   end;
 end;
@@ -556,6 +567,11 @@ begin
       MH_SetHook(StrObjHook^, @StrObjFunc, Self);
       if HasObj then
         SetValue(MUIA_PopObject_StrObjHook, AsTag(StrObjHook));
+    end
+    else
+    begin
+      if HasObj then
+        SetValue(MUIA_PopObject_StrObjHook, AsTag(nil));
     end;
   end;
 end;
@@ -572,6 +588,11 @@ begin
       MH_SetHook(ObjStrHook^, @ObjStrFunc, Self);
       if HasObj then
         SetValue(MUIA_PopObject_ObjStrHook, AsTag(ObjStrHook));
+    end
+    else
+    begin
+      if HasObj then
+        SetValue(MUIA_PopObject_ObjStrHook, AsTag(nil));
     end;
   end;
 end;

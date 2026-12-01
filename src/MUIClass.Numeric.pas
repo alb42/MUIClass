@@ -49,7 +49,7 @@ type
     property Default: Integer read FDefault write SetDefault default 0;
     property Format: string read FFormat write SetFormat;
     property Min: Integer read FMin write SetMin default 0;
-    property Max: Integer read FMax write SetMax default 0;
+    property Max: Integer read FMax write SetMax default 100;
     property Reverse: Boolean read FReverse write SetReverse default False;
     property RevLeftRight: Boolean read FRevLeftRight write SetRevLeftRight default False;
     property RevUpDown: Boolean read FRevUpDown write SetRevUpDown default False;
@@ -93,7 +93,7 @@ type
     constructor Create; override;
     procedure CreateObject; override;
   published
-    property Horiz: Boolean read FHoriz write SetHoriz default False; //I
+    property Horiz: Boolean read FHoriz write SetHoriz default False;
     property Quiet: Boolean read FQuiet write SetQuiet default False; //I
   end;
 
@@ -112,6 +112,7 @@ begin
   FReverse := False;
   FRevLeftRight := False;
   FRevUpDown := False;
+  FValue := 0;
 end;
 
 procedure TMUINumeric.GetCreateTags(var ATagList: TATagList);
@@ -127,6 +128,8 @@ begin
     ATagList.AddTag(MUIA_Numeric_Min, AsTag(FMin));
   if FMax <> 100 then
     ATagList.AddTag(MUIA_Numeric_Max, AsTag(FMax));
+  if FValue <> 0 then
+    ATagList.AddTag(MUIA_Numeric_Value, AsTag(FValue));
   if FReverse then
     ATagList.AddTag(MUIA_Numeric_Reverse, AsTag(FReverse));
   if FRevLeftRight then
@@ -345,7 +348,7 @@ end;
 procedure TMUILevelmeter.GetCreateTags(var ATagList: TATagList);
 begin
   inherited;
-  if FLabel = '' then
+  if FLabel <> '' then
     ATagList.AddTag(MUIA_Levelmeter_Label, AsTag(PChar(FLabel)));
 end;
 
@@ -402,6 +405,8 @@ begin
   inherited;
   if FHoriz then
     ATagList.AddTag(MUIA_Slider_Horiz, AsTag(FHoriz));
+  if FQuiet then
+    ATagList.AddTag(MUIA_Slider_Quiet, AsTag(FQuiet));
 end;
 
 procedure TMUISlider.CreateObject;

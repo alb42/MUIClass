@@ -232,7 +232,7 @@ begin
   FOnDestruct := nil;
   FOnMultiTest := nil;
   //
-  FActive := -1;
+  FActive := 0;
   FAdjustHeight := False;
   FAdjustWidth := False;
   FAutoVisible := False;
@@ -355,7 +355,7 @@ end;
 
 function TMUIList.GetActive: Integer;
 begin
-  Result := -1;
+  Result := FActive;
   if HasObj then
     Result := GetIntValue(MUIA_List_Active);
 end;
@@ -620,7 +620,7 @@ begin
   Result.xOffset := 0;
   Result.yOffset := 0;
   if HasObj then
-    DoMethod(MUIObj, [MUIM_List_Select, AsTag(x), AsTag(y), AsTag(@Result)]);
+    DoMethod(MUIObj, [MUIM_List_TestPos, AsTag(x), AsTag(y), AsTag(@Result)]);
 end;
 
 function DisplayFunc(Hook: PHook; CArray: PPChar; Entry: PChar): PtrInt;
@@ -805,7 +805,7 @@ begin
   inherited;
   FJustify := False;
   FSkipChars := '';
-  FTabSize := 0;
+  FTabSize := 8;
   FText := '';
 end;
 
@@ -927,7 +927,7 @@ begin
     ATagList.AddTag(MUIA_DirList_RejectIcons, AsTag(FRejectIcons));
   if FRejectPattern <> '' then
     ATagList.AddTag(MUIA_DirList_RejectPattern , AsTag(PChar(FRejectPattern)));
-  ATagList.AddTag(MUIA_DirList_SortDirs, AsTag(MUIV_Dirlist_SortDirs_First));
+  ATagList.AddTag(MUIA_DirList_SortDirs, AsTag(FSortDirs));
   ATagList.AddTag(MUIA_DirList_SortType, AsTag(MUIV_Dirlist_SortType_Name));
 end;
 
@@ -992,7 +992,7 @@ begin
   if AValue <> FAcceptPattern then
   begin
     if Assigned(FMUIObj) then
-      ComplainIOnly(Self, 'MUIA_MUIDirList_AcceptPattern', AValue)
+      ComplainIOnly(Self, 'MUIA_DirList_AcceptPattern', AValue)
     else
       FAcceptPattern := AValue;
   end;
