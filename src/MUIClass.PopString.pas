@@ -7,7 +7,7 @@ uses
   {$ifdef AmigaOS4}
   Exec, AmigaDOS,
   {$endif}
-  Utility, Intuition, agraphics, icon, mui, muihelper,
+  Utility, Intuition, agraphics, icon, mui, muihelper, asl,
   MUIClass.Base, MUIClass.Group, MUIClass.Area, MUIClass.Gadget;
 {$M+}
 type
@@ -105,11 +105,15 @@ type
     property LArray: TStringArray read FLArray write SetLArray;
   end;
 
+  { TMUIPopASL }
+
   TMUIPopASL = class(TMUIPopObject)
   private
     FASLType: LongWord;
+    FInitialPattern: string;
     procedure SetASLType(AValue: LongWord);
     function GetActive: Boolean;
+    procedure SetInitialPattern(AValue: string);
   protected
     procedure GetCreateTags(var ATagList: TATagList); override;
   public
@@ -119,6 +123,7 @@ type
   published
     property ASLType: LongWord read FASLType write SetASLType default 0; //I ASL_*Request
     // StartHook/StopHook
+    property InitialPattern: string read FInitialPattern write SetInitialPattern; //I
   end;
 
 implementation
@@ -620,6 +625,12 @@ begin
   inherited;
   if FASLType <> 0 then
     ATagList.AddTag(MUIA_PopASL_Type, AsTag(FASLType));
+  if FInitialPattern <> '' then
+  begin
+    ATagList.AddTag(ASLFR_DoPatterns, AsTag(True));
+    ATagList.AddTag(ASLFR_InitialPattern, AsTag(PChar(FInitialPattern)));
+  end;
+
 end;
 
 procedure TMUIPopASL.CreateObject;
@@ -641,6 +652,14 @@ begin
   Result := False;
   if HasObj then
     Result := GetBoolValue(MUIA_PopASL_Active);
+end;
+
+procedure TMUIPopASL.SetInitialPattern(AValue: string);
+begin
+  if HasObj then
+    ComplainIOnly(Self, 'InitialPattern', AValue)
+  else
+    FInitialPattern := AValue;
 end;
 
 procedure TMUIPopASL.SetASLType(AValue: LongWord);

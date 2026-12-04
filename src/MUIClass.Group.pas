@@ -269,6 +269,8 @@ type
     property OnColorChange: TNotifyEvent read FOnColorChange write FOnColorChange;
   end;
 
+  { TMUIPalette }
+
   TMUIPalette = class(TMUIArea)
   private
     FEntries: PMUI_Palette_Entry;
@@ -278,6 +280,7 @@ type
     procedure SetEntries(AValue: PMUI_Palette_Entry);
     procedure SetGroupable(AValue: Boolean);
     procedure SetNames(AVAlue: TStringArray);
+    procedure UpdatePCNames;
   protected
     procedure GetCreateTags(var ATagList: TATagList); override;
   public
@@ -324,6 +327,8 @@ begin
     ATagList.AddTag(MUIA_Group_ActivePage, AsTag(FActivePage));
   if FColumns > 0 then
     ATagList.AddTag(MUIA_Group_Columns, AsTag(FColumns));
+  if FRows > 0 then
+    ATagList.AddTag(MUIA_Group_Rows, AsTag(FRows));
   if FHoriz then
     ATagList.AddTag(MUIA_Group_Horiz, AsTag(FHoriz));
   if FHorizSpacing >= 0 then
@@ -933,6 +938,8 @@ begin
     ATagList.AddTag(MUIA_ScrollGroup_FreeHoriz, AsTag(FFreeHoriz));
   if not FFreeVert then
     ATagList.AddTag(MUIA_ScrollGroup_FreeVert, AsTag(FFreeVert));
+  if FUseWinBorder then
+    ATagList.AddTag(MUIA_ScrollGroup_UseWinBorder, AsTag(FUseWinBorder));
 end;
 
 procedure TMUIScrollGroup.CreateObject;
@@ -1034,6 +1041,8 @@ begin
     PCs[High(PCs)] := nil;
     ATagList.AddTag(MUIA_Radio_Entries, AsTag(@(PCs[0])));
   end;
+  if InRange(FActive, 0, High(FEntries)) then
+    ATagList.AddTag(MUIA_Radio_Active, AsTag(FActive));
 end;
 
 procedure TMUIRadio.CreateObject;
@@ -1271,7 +1280,7 @@ function TMUIColorAdjust.GetRed: LongWord;
 begin
   Result := FRed;
   if HasObj then
-    Result := LongWord(GetIntValue(MUIA_Coloradjust_Red));
+    Result := LongWord(GetIntValue(MUIA_Coloradjust_Red) and $FFFFFFFF);
 end;
 
 procedure TMUIColorAdjust.SetRed(AValue: LongWord);
@@ -1286,7 +1295,7 @@ function TMUIColorAdjust.GetGreen: LongWord;
 begin
   Result := FGreen;
   if HasObj then
-    Result := LongWord(GetIntValue(MUIA_Coloradjust_Green));
+    Result := LongWord(GetIntValue(MUIA_Coloradjust_Green) and $FFFFFFFF);
 end;
 
 
@@ -1302,7 +1311,7 @@ function TMUIColorAdjust.GetBlue: LongWord;
 begin
   Result := FBlue;
   if HasObj then
-    Result := LongWord(GetIntValue(MUIA_Coloradjust_Blue));
+    Result := LongWord(GetIntValue(MUIA_Coloradjust_Blue) and $FFFFFFFF);
 end;
 
 procedure TMUIColorAdjust.SetBlue(AValue: LongWord);
@@ -1355,6 +1364,11 @@ begin
     ATagList.AddTag(MUIA_Palette_Entries, AsTag(FEntries));
   if not FGroupable then
     ATagList.AddTag(MUIA_Palette_Groupable, AsTag(FGroupable));
+  if Length(FNames) > 0 then
+  begin
+    UpdatePCNames;
+    ATagList.AddTag(MUIA_Palette_Names, AsTag(@(PCs[0])));
+  end;
 end;
 
 procedure TMUIPalette.CreateObject;
@@ -1392,19 +1406,24 @@ begin
   end;
 end;
 
-procedure TMUIPalette.SetNames(AValue: TStringArray);
-var
-  i: Integer;
+procedure TMUIPalette.SetNames(AVAlue: TStringArray);
 begin
   FNames := Copy(AValue);
   if HasObj then
   begin
-    SetLength(PCs, Length(FNames) + 1);
-    for i := 0 to High(FNames) do
-      PCs[i] := PChar(FNames[i]);
-    PCs[High(PCs)] := nil;
+    UpdatePCNames;
     SetValue(MUIA_Palette_Names, AsTag(@(PCs[0])));
   end;
+end;
+
+procedure TMUIPalette.UpdatePCNames;
+var
+  i: Integer;
+begin
+  SetLength(PCs, Length(FNames) + 1);
+  for i := 0 to High(FNames) do
+    PCs[i] := PChar(FNames[i]);
+  PCs[High(PCs)] := nil;
 end;
 
 end.

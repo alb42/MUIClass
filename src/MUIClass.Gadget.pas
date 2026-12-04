@@ -69,7 +69,7 @@ type
     // LonelyEditHook -> see EditHook
     property MaxLen: Integer read FMaxLen write SetMaxLen default 79;                      //I maximal length of the string in the Gadget WITHOUT #0 at the end! (class add one to it ;-))
     property Reject: string read FReject write SetReject;                                  //
-    property Secret: Boolean read FSecret write FSecret default False;                     //I
+    property Secret: Boolean read FSecret write SetSecret default False;                   //I
     // EVents
     property OnAcknowledge: TNotifyEvent read FOnAcknowledge write FOnAcknowledge;
     property OnContentsChange: TNotifyEvent read FOnContentsChange write FOnContentsChange;
@@ -274,7 +274,7 @@ begin
   begin
     FAccept := AValue;
     if HasObj then
-      SetValue(MUIA_String_Accept, AsTag(PChar(AValue)));
+      SetValue(MUIA_String_Accept, AsTag(PChar(FAccept)));
   end;
 end;
 
@@ -361,7 +361,7 @@ begin
   begin
     FReject := AValue;
     if HasObj then
-      SetValue(MUIA_String_Reject, AsTag(PChar(AValue)));
+      SetValue(MUIA_String_Reject, AsTag(PChar(FReject)));
   end;
 end;
 

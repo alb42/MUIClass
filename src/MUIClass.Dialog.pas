@@ -70,7 +70,7 @@ type
 
   TScreenDialog = class(TBaseDialog)
   private
-    FDisplayID: Integer;
+    FDisplayID: LongWord;
     FDisplayWidth: Integer;
     FDisplayHeight: Integer;
     FDisplayDepth: Integer;
@@ -86,7 +86,7 @@ type
   public
     constructor Create; virtual;
     function Execute: Boolean; override;
-    property DisplayID: Integer read FDisplayID write FDisplayID;
+    property DisplayID: LongWord read FDisplayID write FDisplayID;
     property DisplayWidth: Integer read FDisplayWidth write FDisplayWidth;
     property DisplayHeight: Integer read FDisplayHeight write FDisplayHeight;
     property DisplayDepth: Integer read FDisplayDepth write FDisplayDepth;
@@ -191,8 +191,9 @@ begin
   FFileNames.Clear;
   //
   MH_SetHook({%H-}IntuiHook, @IntuiFunc, Self);
+  if Assigned(MUIApp) and Assigned(MUIApp.MainWindow) then
+    TagList.AddTag(ASLFR_Window,  AsTag(TMUIWindow(MUIApp.MainWindow).Window));
   TagList.AddTags([
-    ASLFR_Window,  AsTag(TMUIWindow(MUIApp.MainWindow).Window),
     ASLFR_UserData, AsTag(MUIApp.MUIObj),
     ASLFR_IntuiMsgFunc, AsTag(@IntuiHook)
     ]);
@@ -264,8 +265,9 @@ begin
   Result := False;
   //
   MH_SetHook({%H-}IntuiHook, @IntuiFunc, Self);
+  if Assigned(MUIApp) and Assigned(MUIApp.MainWindow) then
+    TagList.AddTag(ASLFO_Window, AsTag(TMUIWindow(MUIApp.MainWindow).Window));
   TagList.AddTags([
-    ASLFO_Window,  AsTag(TMUIWindow(MUIApp.MainWindow).Window),
     ASLFO_UserData, AsTag(MUIApp.MUIObj),
     ASLFO_IntuiMsgFunc, AsTag(@IntuiHook),
     ASLFO_TitleText, AsTag(PChar(FTitleText))
@@ -322,7 +324,7 @@ end;
 
 constructor TScreenDialog.Create;
 begin
-  FDisplayID := -1;
+  FDisplayID := LongWord(-1);
   FDisplayWidth := 0;
   FDisplayHeight := 0;
   FDisplayDepth := 0;
@@ -346,8 +348,9 @@ begin
   Result := False;
   //
   MH_SetHook({%H-}IntuiHook, @IntuiFunc, Self);
+  if Assigned(MUIApp) and Assigned(MUIApp.MainWindow) then
+    TagList.AddTag(ASLSM_Window, AsTag(TMUIWindow(MUIApp.MainWindow).Window));
   TagList.AddTags([
-    ASLSM_Window,  AsTag(TMUIWindow(MUIApp.MainWindow).Window),
     ASLSM_UserData, AsTag(MUIApp.MUIObj),
     ASLSM_IntuiMsgFunc, AsTag(@IntuiHook),
     ASLSM_TitleText, AsTag(PChar(FTitleText))
@@ -361,7 +364,7 @@ begin
       ]);
    if FAutoScroll then
       TagList.AddTag(ASLSM_InitialAutoScroll, AsTag(True));
-   if FDisplayID >= 0 then
+   if FDisplayID <> LongWord(-1) then
       TagList.AddTag(ASLSM_InitialDisplayID, AsTag(FDisplayID));
     if FDisplayWidth <> 0 then
       TagList.AddTag(ASLSM_InitialDisplayWidth, AsTag(FDisplayWidth));

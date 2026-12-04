@@ -554,15 +554,19 @@ end;
 
 destructor TMUINotify.Destroy;
 var
-  i: Integer;
+  Child: TMUIRootClass;
 begin
-  for i := FChilds.Count - 1 downto 0 do
+  while FChilds.Count > 0 do
   begin
-    FChilds[i].Free;
+    Child := FChilds.Last;
+    Child.Free;
+    if FChilds.IndexOf(Child) >= 0 then
+      FChilds.Delete(FChilds.Count - 1);
   end;
   FChilds.Free;
   inherited;
 end;
+
 
 procedure TMUINotify.BeforeCreateObject;
 var
@@ -1099,6 +1103,7 @@ begin
     except
       On E:Exception do
       begin
+        DoException(E);
         if FTerminated then
           Break;
       end;
@@ -1158,7 +1163,7 @@ begin
   end;
 
   // Close Window
-  TMUIWindow(FMAinWindow).Close;
+  TMUIWindow(FMainWindow).Close;
   // Free MUI Objects
   DestroyObject;
   ClearObject;
@@ -1168,7 +1173,7 @@ procedure TMUIApplication.ProcessMessages;
 var
   Sigs: LongInt;
   Msg: PMessage;
-  t1: QWord;
+  t1: Int64;
   I: Integer;
 begin
   // poll message loop
@@ -1178,6 +1183,7 @@ begin
   except
     On E:Exception do
     begin
+      DoException(E);
       if FTerminated then
         Exit;
     end;
@@ -1416,7 +1422,7 @@ begin
     if AValue then
       Inc(FSleepCount)
     else
-      Dec(FSleepCount);
+      FSleepCount := Max(0, FSleepCount - 1);
   end;
 end;
 
@@ -1438,7 +1444,7 @@ begin
     if Assigned(FMUIObj) then
       ComplainIOnly(Self, 'MUIA_Application_Title', AValue)
     else
-      FTitle := Copy(AValue, 1, 30);
+      FTitle := Copy(AValue, 1, 30); // title for Exchange must not be longer than 30
   end;
 end;
 
@@ -1490,18 +1496,22 @@ begin
     DoMethod(FMUIObj, [MUIM_Application_InputBuffered]);
 end;
 
+{$ifndef AROS}
+const
+  MUIV_Application_Save_ENV    = 0;
+  MUIV_Application_Save_ENVARC = -1;
+  MUIV_Application_Load_ENV    = 0;
+  MUIV_Application_Load_ENVARC = -1;
+{$endif}
+
 procedure TMUIApplication.Load(FromEnvarc: Boolean);
 begin
   if HasObj then
   begin
-    {$ifdef AROS}
     if FromEnvarc then
       DoMethod(FMUIObj, [MUIM_Application_Load, AsTag(MUIV_Application_Load_ENVARC)])
     else
       DoMethod(FMUIObj, [MUIM_Application_Load, AsTag(MUIV_Application_Load_ENV)])
-    {$else}
-    Unused(FromEnvarc);
-    {$endif}
   end;
 end;
 
@@ -1515,14 +1525,10 @@ procedure TMUIApplication.Save(ToEnvarc: Boolean);
 begin
   if HasObj then
   begin
-    {$ifdef AROS}
     if ToEnvarc then
-      DoMethod(FMUIObj, [MUIM_Application_Save, AsTag(MUIV_Application_Load_ENVARC)])
+      DoMethod(FMUIObj, [MUIM_Application_Save, AsTag(MUIV_Application_Save_ENVARC)])
     else
-      DoMethod(FMUIObj, [MUIM_Application_Save, AsTag(MUIV_Application_Load_ENV)])
-    {$else}
-    Unused(ToEnvarc);
-    {$endif}
+      DoMethod(FMUIObj, [MUIM_Application_Save, AsTag(MUIV_Application_Save_ENV)])
   end;
 end;
 
@@ -1624,7 +1630,7 @@ begin
   end;
 end;
 
-{ TMUIFamily }
+{ TMUISemaphore }
 
 procedure TMUISemaphore.CreateObject;
 var
@@ -1760,18 +1766,22 @@ begin
     Result := Boolean(DoMethod(MUIObj, [MUIM_Dataspace_Remove, AsTag(Id)]));
 end;
 
+{ TMUITimer }
+
 constructor TMUITimer.Create;
 begin
   FEnabled := False;
   FInterval := 1000;
   FLastStart := 0;
-  MUIApp.FtimerList.Add(Self);
+  if Assigned(MUIApp) then
+    MUIApp.FtimerList.Add(Self);
 end;
 
 destructor TMUITimer.Destroy;
 begin
   Enabled := False;
-  MUIApp.FTimerList.Remove(Self);
+  if Assigned(MUIApp) then
+    MUIApp.FTimerList.Remove(Self);
   inherited;
 end;
 
@@ -1782,13 +1792,16 @@ begin
   FEnabled := AValue;
   if FEnabled then
     FLastStart := GetTickCount64;
-  MUIApp.FActiveTimer := False;
-  for i := 0 to MUIApp.FTimerList.Count - 1 do
+  if Assigned(MUIApp) then
   begin
-    if MUIApp.FTimerList[i].Enabled then
+    MUIApp.FActiveTimer := False;
+    for i := 0 to MUIApp.FTimerList.Count - 1 do
     begin
-      MUIApp.FActiveTimer := True;
-      Break;
+      if MUIApp.FTimerList[i].Enabled then
+      begin
+        MUIApp.FActiveTimer := True;
+        Break;
+      end;
     end;
   end;
 end;
@@ -1804,6 +1817,8 @@ end;
 
 function TATagList.GetTagPointer: PTagItem;
 begin
+  if Length(List) = 0 then
+    Clear;
   Result := @(List[0]);
 end;
 
@@ -1818,7 +1833,7 @@ begin
   List[CurIdx].ti_Tag := Tag;
   List[CurIdx].ti_Data := Data;
   List[CurIdx + 1].ti_Tag := TAG_DONE;
-  List[CurIdx + 1].ti_Data := TAG_DONE;
+  List[CurIdx + 1].ti_Data := 0;
 end;
 
 procedure TATagList.AddTags(const AList: array of NativeUInt);
@@ -1851,11 +1866,23 @@ end;
 
 procedure TATagList.TagDbgOut(txt: string);
 begin
-  {$ifdef HASAMIGA}
-  SysDebugln('TagList('+HexStr(@List[0]) + '):' + txt);
-  {$else}
-  Writeln('TagList('+HexStr(@List[0]) + '):' + txt);
-  {$endif}
+  if Length(List) > 0 then
+  begin
+    {$ifdef HASAMIGA}
+    SysDebugln('TagList('+HexStr(@List[0]) + '):' + txt);
+    {$else}
+    Writeln('TagList('+HexStr(@List[0]) + '):' + txt);
+    {$endif}
+  end
+  else
+  begin
+    {$ifdef HASAMIGA}
+    SysDebugln('TagList('+HexStr(@List) + '):' + txt);
+    {$else}
+    Writeln('TagList('+HexStr(@List) + '):' + txt);
+    {$endif}
+  end;
+
 end;
 
 procedure TATagList.DebugPrint;
@@ -1881,5 +1908,5 @@ end;
 initialization
   MUIApp := TMUIApplication.Create;
 finalization
-  MUIApp.Free;
+  FreeAndNil(MUIApp);
 end.

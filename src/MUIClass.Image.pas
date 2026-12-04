@@ -105,6 +105,7 @@ begin
   FFreeHoriz := False;
   FFreeVert := False;
   FOldImage := nil;
+  FState := IDS_NORMAL;
 end;
 
 destructor TMUIImage.Destroy;
@@ -130,6 +131,8 @@ begin
     ATagList.AddTag(MUIA_Image_OldImage, AsTag(FOldImage));
   if FSpec.IsSet then
     ATagList.AddTag(MUIA_Image_Spec, FSpec.Spec);
+  if FState <> IDS_Normal then
+    ATagList.AddTag(MUIA_Image_State, AsTag(FState));
 end;
 
 procedure TMUIImage.CreateObject;
@@ -235,7 +238,7 @@ begin
   FMappingTable := nil;
   FPrecision := -2; // not defined -> use default
   FSourceColors := nil;
-  Transparent := -1;
+  FTransparent := -1;
 end;
 
 procedure TMUIBitmap.GetCreateTags(var ATagList: TATagList);

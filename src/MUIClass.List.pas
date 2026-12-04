@@ -107,8 +107,8 @@ type
     property First: Integer read GetFirst;
     property InsertPosition: Integer read GetInsertPosition;
     property Pool: Pointer read FPool write SetPool;                              //I
-    property PoolPuddleSize: LongWord read FPoolPuddleSize write FPoolPuddleSize; //I
-    property PoolThreshSize: LongWord read FPoolThreshSize write FPoolThreshSize; //I
+    property PoolPuddleSize: LongWord read FPoolPuddleSize write SetPoolPuddleSize; //I
+    property PoolThreshSize: LongWord read FPoolThreshSize write SetPoolThreshSize; //I
     property Quiet: Boolean read FQuiet write SetQuiet;
     property Visible: Integer read GetVisible;
   published
@@ -247,6 +247,7 @@ begin
   FPool := nil;
   FPoolPuddleSize := 2008;
   FPoolThreshSize := 1024;
+  FActive := MUIV_List_Active_Off;
 end;
 
 

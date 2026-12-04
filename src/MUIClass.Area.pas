@@ -1239,7 +1239,7 @@ begin
   Frame := MUIV_Frame_Gauge;
   //
   FCurrent := 0;
-  FMax := 0;
+  FMax := 100;
   FDivide := 0;
   FInfoText := '';
   FHoriz := False;
@@ -1443,7 +1443,7 @@ function TMUIColorfield.GetPen: LongWord;
 begin
   Result := 0;
   if HasObj then
-    Result := LongWord(GetIntValue(MUIA_ColorField_Pen));
+    Result := LongWord(GetIntValue(MUIA_ColorField_Pen) and $FFFFFFFF);
 end;
 
 procedure TMUIColorfield.SetPen(AValue: LongWord);
@@ -1481,10 +1481,9 @@ begin
   FContents := '';
   FHiChar := #0;
   FPreParse := '';
-  FSetMax := False;
+  FSetMin := False;
   FSetMax := False;
   FSetVMax := True;
-  Frame := MUIV_Frame_None;
 end;
 
 constructor TMUIText.Create(AContents: string);
@@ -1652,12 +1651,12 @@ function TMUIPenDisplay.GetPen: LongWord;
 begin
   Result := 0;
   if HasObj then
-    Result := GetIntValue(MUIA_PenDisplay_Pen);
+    Result := GetIntValue(MUIA_PenDisplay_Pen) and $FFFFFFFF;
 end;
 
 function TMUIPenDisplay.GetSpec: PMUI_PenSpec;
 begin
-  Result := nil;
+  Result := FSpec;
   if HasObj then
     Result := GetPointerValue(MUIA_Pendisplay_Spec);
 end;

@@ -157,7 +157,7 @@ type
     property Menustrip: TMUINotify read FMenuStrip write SetMenuStrip; // TMUIMenuStrip
     // NeedMouseObject/MouseObject -> not in AROS
     property NoMenus: Boolean read FNoMenus write SetNoMenus default False;        //  Disable the global or window menu
-    property PublicScreen: string read FPublicScreen write SetPublicScreen;        //I  Force to a Public Screen
+    property PublicScreen: string read FPublicScreen write SetPublicScreen;        //  Force to a Public Screen
     property RefWindow: TMUIWindow read FRefWindow write SetRefWindow;             //  Set the Window relative to an other Window
     // RootObject handled internally
     property ScreenTitle: string read FScreenTitle write SetScreenTitle;              //  Title in the Screen bar shown, when the Window is active
@@ -190,7 +190,7 @@ implementation
 constructor TMUIWindow.Create;
 begin
   inherited;
-  if  MUIApp.HasObj then
+  if Assigned(MUIApp) and MUIApp.HasObj then
     Parent := nil
   else
     Parent := MUIApp;
@@ -508,21 +508,39 @@ begin
 end;
 
 procedure TMUIWindow.AddChild(AChild: TMUINotify);
+var
+  RightMode: Boolean;
 begin
   if Assigned(AChild) and (Childs.IndexOf(AChild) < 0) then
   begin
     Childs.Add(AChild);
     if HasObj then
+    begin
+      RightMode := FExchangeMode;
+      if not RightMode then
+        InitChange;
       DoMethod(FGroupObj, [NativeUInt(OM_ADDMEMBER), AsTag(AChild.MUIObj)]);
+      if not RightMode then
+        ExitChange;
+    end;
   end;
 end;
 
 procedure TMUIWindow.RemoveChild(AChild: TMUINotify);
+var
+  RightMode: Boolean;
 begin
   if Assigned(AChild) and (Childs.IndexOf(AChild) >= 0) then
   begin
     if HasObj then
+    begin
+      RightMode := FExchangeMode;
+      if not RightMode then
+        InitChange;
       DoMethod(FGroupObj, [NativeUInt(OM_REMMEMBER), AsTag(AChild.MUIObj)]);
+      if not RightMode then
+        ExitChange;
+    end;
     Childs.Remove(AChild);
   end;
 end;
