@@ -78,6 +78,8 @@ type
 
     procedure DrawText(x, y: Integer; AText: string); overload;
     procedure DrawText(AText: string); overload;
+    function TextWidth(AText: string): Integer;
+    function TextHeight(AText: string): Integer;
 
     procedure DrawImage(x, y: Integer; Src: TDrawBuffer); overload;
     procedure DrawImage(x, y: Integer; SrcRP: PRastPort); overload;
@@ -335,6 +337,19 @@ end;
 procedure TDrawBuffer.DrawText(AText: string); overload;
 begin
   AGraphics.GFXText(FRP, PChar(AText + #0), Length(AText));
+end;
+
+function TDrawBuffer.TextWidth(AText: string): Integer;
+begin
+  Result := AGraphics.TextLength(FRP, PChar(AText), Length(AText));
+end;
+
+function TDrawBuffer.TextHeight(AText: string): Integer;
+var
+  TE: TTextExtent;
+begin
+  AGraphics.TextExtent(FRP, PChar(AText), Length(AText), @TE);
+  Result := TE.te_Height;
 end;
 
 procedure TDrawBuffer.SetPenPos(APenPos: TPoint);
