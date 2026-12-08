@@ -1072,6 +1072,7 @@ var
   t1: Int64;
   Msg: PMessage;
 begin
+  Sigs := 0;
   if Childs.Count = 0 then
   begin
     ShowMessage('No Windows to open, Exit');
@@ -1176,6 +1177,7 @@ var
   t1: Int64;
   I: Integer;
 begin
+  Sigs := 0;
   // poll message loop
   try
     if Integer(DoMethod(MUIApp.MUIObj, [MUIM_Application_NewInput, AsTag(@sigs)])) = MUIV_Application_ReturnID_Quit then
