@@ -36,7 +36,7 @@ var
 </pre>
 In your main routine, create your window class.
 <pre>
-Win := TMUIWindow.Create;
+Win := TMyWindow.Create;
 </pre>
 Set some properties, for example the window title text.
 <pre>
