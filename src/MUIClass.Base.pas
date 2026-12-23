@@ -806,6 +806,7 @@ end;
 destructor TMUIApplication.Destroy;
 var
   i: Integer;
+  Temp: TMUITimer;
 begin
   if Assigned(FMyDiskObject) then
     FreeDiskObject(FMyDiskObject);
@@ -815,14 +816,14 @@ begin
   FToDestroy.Free;
   while FTimerList.Count > 0 do
   begin
-    FTimerList[0].Free;
+    Temp := FTimerList[0];
+    Temp.Free;
+    FTimerList.Remove(Temp);
   end;
   FTimerList.Free;
-
   for i := 0 to High(FMUICmd) do
     if Assigned(FMUICmd[i].mc_Hook) then
       Dispose(FMUICmd[i].mc_Hook);
-
   if Assigned(FAREXXPort) then
   begin
     RemPort(FAREXXPort);
