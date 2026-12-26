@@ -586,6 +586,7 @@ var
   Ri: PMUI_RenderInfo;
   Rp: PRastPort;
   DrawRect: TRect;
+  Fnt: AGraphics.PTextFont;
 begin
   // let it draw itself
   Result := DoSuperMethodA(cl,obj,msg);
@@ -608,6 +609,11 @@ begin
   DrawRect.Height := Obj_mHeight(Obj);
   // install the clip region (do not draw over the border)
   clip := MUI_AddClipping(Ri, DrawRect.Left, DrawRect.Top, DrawRect.Width, DrawRect.Height);
+  // install font
+  Fnt := OBJ_Font(Obj);
+  if Assigned(Fnt) then
+    SetFont(RP, Fnt);
+  //
   DoDrawObject(Rp, DrawRect);
   MUI_RemoveClipRegion(Ri, Clip);
 end;
