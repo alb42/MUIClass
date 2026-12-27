@@ -115,6 +115,7 @@ type
     FMouseClickTime: TMouseClickTime;
     EHNode: TMUI_EventHandlerNode;
     FMouseInObject: Boolean;
+    FOnCleanup: TNotifyEvent;
     // Events
     FOnDrawObject: TMUIDrawEvent;
     FOnMUIMouseDown: TMUIMouseEvent;
@@ -126,6 +127,7 @@ type
     FOnMUIKeyUp: TMUIKeyEvent;
     FOnMUIMouseLeave: TNotifyEvent;
     FOnOpenContextMenu: TMUIAllowedToOpenEvent;
+    FOnSetup: TNotifyEvent;
   protected
     function MUIEvent(cl: PIClass; Obj: PObject_; Msg: intuition.PMsg): PtrUInt; virtual;
     //
@@ -157,6 +159,8 @@ type
     property DefHeight: Integer read FDefHeight write FDefHeight;
 
     // Events
+    property OnSetup: TNotifyEvent read FOnSetup write FOnSetup;
+    property OnCleanup: TNotifyEvent read FOnCleanup write FOnCleanup;
     property OnDrawObject: TMUIDrawEvent read FOnDrawObject write FOnDrawObject;
     property OnMouseDown: TMUIMouseEvent read FOnMUIMouseDown write FOnMUIMouseDown;
     property OnMouseUp: TMUIMouseEvent read FOnMUIMouseUp write FOnMUIMouseUp;
@@ -553,6 +557,8 @@ begin
   EHNode.ehn_Events := EHNode.ehn_Events or IDCMP_EXTENDEDMOUSE;
   {$endif}
   DoMethod(OBJ_win(obj), [MUIM_Window_AddEventHandler, {%H-}PtrUInt(@EHNode)]);
+  if Assigned(FOnSetup) then
+    FOnSetup(Self);
 end;
 
 // OM_CLEANUP
@@ -560,6 +566,8 @@ function TMUIDrawPanel.DoCleanup(cl: PIClass; Obj: PObject_; Msg: PMUIP_Cleanup)
 begin
   DoMethod(OBJ_win(obj), [MUIM_Window_RemEventHandler, {%H-}PtrUInt(@EHNode)]);
   Result := DoSuperMethodA(cl,obj,msg);
+  if Assigned(FOnCleanup) then
+    FOnCleanup(Self);
 end;
 
 // MUIM_ASKMINMAX
@@ -657,166 +665,172 @@ var
   WheelData: PIntuiWheelData;
   {$endif}
 begin
-  Result := DoSuperMethodA(cl,obj,msg);
   EatMe := False;
   // is the Pointer in the Object? mouse down only accept there
-  InObject :=  OBJ_IsInObject(Msg^.Imsg^.MouseX, Msg^.Imsg^.MouseY, Obj) and not Boolean(MH_Get(Obj_Win(Obj), MUIA_Window_Sleep));
-  case Msg^.imsg^.IClass of
-    // Mouse Buttons
-    IDCMP_MOUSEBUTTONS:
-    begin
-      RelX := Msg^.imsg^.MouseX - obj_Left(obj);
-      RelY := Msg^.imsg^.MouseY - obj_Top(obj);
-      case Msg^.imsg^.Code of
-        SELECTDOWN:
-        begin
-          if not InObject then
-            Exit;
-          if Assigned(FOnMUIMouseDown) then
-            FOnMUIMouseDown(Self, mmbLeft, RelX, RelY, EatMe);
-        end;
-        SELECTUP:
-        begin
-          if Assigned(FOnMUIMouseUp) then
-            FOnMUIMouseUp(Self, mmbLeft, RelX, RelY, EatMe);
-          if DoubleClick(FMouseClickTime.LSecs, FMouseClickTime.LMicros, Msg^.imsg^.Seconds, Msg^.imsg^.Micros) then
-          begin
-            if Assigned(FOnMUIDblClick) and InObject then
-              FOnMUIDblClick(Self, mmbLeft, RelX, RelY, EatMe);
-            FMouseClickTime.LSecs := 0;
-            FMouseClickTime.LMicros := 0;
-          end
-          else
-          begin
-            if InObject then
-            begin
-              FMouseClickTime.LSecs := Msg^.imsg^.Seconds;
-              FMouseClickTime.LMicros := Msg^.imsg^.Micros;
-            end;
-          end;
-
-        end;
-        MENUDOWN:
-        begin
-          if not InObject then
-            Exit;
-          if Assigned(FOnMUIMouseDown) then
-            FOnMUIMouseDown(Self, mmbRight, RelX, RelY, EatMe);
-        end;
-        MENUUP:
-        begin
-          if Assigned(FOnMUIMouseUp) then
-            FOnMUIMouseUp(Self, mmbRight, RelX, RelY, EatMe);
-          if DoubleClick(FMouseClickTime.RSecs, FMouseClickTime.RMicros, Msg^.imsg^.Seconds, Msg^.imsg^.Micros) then
-          begin
-            if Assigned(FOnMUIDblClick) and InObject then
-              FOnMUIDblClick(Self, mmbRight, RelX, RelY, EatMe);
-            FMouseClickTime.RSecs := 0;
-            FMouseClickTime.RMicros := 0;
-          end
-          else
-          begin
-            if InObject then
-            begin
-              FMouseClickTime.RSecs := Msg^.imsg^.Seconds;
-              FMouseClickTime.RMicros := Msg^.imsg^.Micros;
-            end;
-          end;
-
-        end;
-      end;
-    end;
-    {$ifdef AmigaOS4}
-    IDCMP_EXTENDEDMOUSE:
-    begin
-      if Msg^.imsg^.Code = IMSGCODE_INTUIWHEELDATA then
+  try
+    InObject :=  OBJ_IsInObject(Msg^.Imsg^.MouseX, Msg^.Imsg^.MouseY, Obj) and not Boolean(MH_Get(Obj_Win(Obj), MUIA_Window_Sleep));
+    case Msg^.imsg^.IClass of
+      // Mouse Buttons
+      IDCMP_MOUSEBUTTONS:
       begin
         RelX := Msg^.imsg^.MouseX - obj_Left(obj);
         RelY := Msg^.imsg^.MouseY - obj_Top(obj);
-        WheelData := PIntuiWheelData(Msg^.imsg^.IAddress);
-        // Mouse wheel with Value 120 (from the other interfaces)
-        if Assigned(FOnMUIMouseWheel) then
-          FOnMUIMouseWheel(Self, WheelData^.WheelY < 0, EatMe);
+        case Msg^.imsg^.Code of
+          SELECTDOWN:
+          begin
+            if not InObject then
+              Exit;
+            if Assigned(FOnMUIMouseDown) then
+              FOnMUIMouseDown(Self, mmbLeft, RelX, RelY, EatMe);
+          end;
+          SELECTUP:
+          begin
+            if Assigned(FOnMUIMouseUp) then
+              FOnMUIMouseUp(Self, mmbLeft, RelX, RelY, EatMe);
+            if DoubleClick(FMouseClickTime.LSecs, FMouseClickTime.LMicros, Msg^.imsg^.Seconds, Msg^.imsg^.Micros) then
+            begin
+              if Assigned(FOnMUIDblClick) and InObject then
+                FOnMUIDblClick(Self, mmbLeft, RelX, RelY, EatMe);
+              FMouseClickTime.LSecs := 0;
+              FMouseClickTime.LMicros := 0;
+            end
+            else
+            begin
+              if InObject then
+              begin
+                FMouseClickTime.LSecs := Msg^.imsg^.Seconds;
+                FMouseClickTime.LMicros := Msg^.imsg^.Micros;
+              end;
+            end;
+
+          end;
+          MENUDOWN:
+          begin
+            if not InObject then
+              Exit;
+            if Assigned(FOnMUIMouseDown) then
+              FOnMUIMouseDown(Self, mmbRight, RelX, RelY, EatMe);
+          end;
+          MENUUP:
+          begin
+            if Assigned(FOnMUIMouseUp) then
+              FOnMUIMouseUp(Self, mmbRight, RelX, RelY, EatMe);
+            if DoubleClick(FMouseClickTime.RSecs, FMouseClickTime.RMicros, Msg^.imsg^.Seconds, Msg^.imsg^.Micros) then
+            begin
+              if Assigned(FOnMUIDblClick) and InObject then
+                FOnMUIDblClick(Self, mmbRight, RelX, RelY, EatMe);
+              FMouseClickTime.RSecs := 0;
+              FMouseClickTime.RMicros := 0;
+            end
+            else
+            begin
+              if InObject then
+              begin
+                FMouseClickTime.RSecs := Msg^.imsg^.Seconds;
+                FMouseClickTime.RMicros := Msg^.imsg^.Micros;
+              end;
+            end;
+
+          end;
+        end;
       end;
-    end;
-    {$endif}
-    // Mouse Move
-    IDCMP_MOUSEMOVE:
-    begin
-      if FMouseInObject and not InObject then
+      {$ifdef AmigaOS4}
+      IDCMP_EXTENDEDMOUSE:
       begin
-        FMouseInObject := False;
-        if Assigned(FOnMUIMouseLeave) then
-          FOnMUIMouseLeave(Self);
-      end;
-      if not InObject then
-        Exit;
-      FMouseInObject := True;
-      RelX := Msg^.imsg^.MouseX - obj_Left(obj);
-      RelY := Msg^.imsg^.MouseY - obj_Top(obj);
-      if Assigned(FOnMUIMouseMove) then
-        FOnMUIMouseMove(Self, RelX, RelY, EatMe);
-    end;
-    // Raw Key
-    IDCMP_RAWKEY:
-    begin
-      // Gather Values
-      IsKeyUp := (Msg^.iMsg^.Code and IECODE_UP_PREFIX) <> 0;
-      Code := Msg^.iMsg^.Code and not IECODE_UP_PREFIX;
-      Qual := Msg^.iMsg^.Qualifier;
-      IAddr := Msg^.iMsg^.IAddress;
-      // Mouse Wheel
-      if (Code = $7A) or (Code = $7B) then
-      begin
-        if Assigned(FOnMUIMouseWheel) then
-          FOnMUIMouseWheel(Self, Code = $7A, EatMe);
-      end
-      else
-      begin
-        // Check the shiftstate
-        Mss := [];
-        if (Qual and IEQUALIFIER_CONTROL) <> 0 then
-          Mss := Mss + [mssCtrl];
-        if (Qual and IEQUALIFIER_LSHIFT) <> 0 then
-          Mss := Mss + [mssLShift, mssShift];
-        if (Qual and IEQUALIFIER_RSHIFT) <> 0 then
-          Mss := Mss + [mssRShift, mssShift];
-        if (Qual and IEQUALIFIER_LALT) <> 0 then
-          Mss := Mss + [mssLAlt];
-        if (Qual and IEQUALIFIER_RALT) <> 0 then
-          Mss := Mss + [mssRAlt];
-        if (Qual and IEQUALIFIER_LCOMMAND) <> 0 then
-          Mss := Mss + [mssLAmiga];
-        if (Qual and IEQUALIFIER_RCOMMAND) <> 0 then
-          Mss := Mss + [mssRAmiga];
-        // Get the actual char for it
-        Buff[0] := #0;
-        ie.ie_Class := IECLASS_RAWKEY;
-        ie.ie_SubClass := 0;
-        ie.ie_Code := Code;
-        ie.ie_Qualifier := Qual and (not (IEQUALIFIER_CONTROL or IEQUALIFIER_LALT));
-        if Assigned(IAddr) then
-          ie.ie_position.ie_addr := PPointer(IAddr)^
-        else
-          ie.ie_position.ie_addr := nil;
-        ie.ie_NextEvent := nil;
-        MapRawKey(@ie, @Buff[0], 1, nil);
-        // send message
-        if IsKeyUp then
+        if Msg^.imsg^.Code = IMSGCODE_INTUIWHEELDATA then
         begin
-          if Assigned(FOnMUIKeyUp) then
-            FOnMUIKeyUp(Self, Mss, Code, Buff[0], EatMe);
+          RelX := Msg^.imsg^.MouseX - obj_Left(obj);
+          RelY := Msg^.imsg^.MouseY - obj_Top(obj);
+          WheelData := PIntuiWheelData(Msg^.imsg^.IAddress);
+          // Mouse wheel with Value 120 (from the other interfaces)
+          if Assigned(FOnMUIMouseWheel) then
+            FOnMUIMouseWheel(Self, WheelData^.WheelY < 0, EatMe);
+        end;
+      end;
+      {$endif}
+      // Mouse Move
+      IDCMP_MOUSEMOVE:
+      begin
+        if FMouseInObject and not InObject then
+        begin
+          FMouseInObject := False;
+          if Assigned(FOnMUIMouseLeave) then
+            FOnMUIMouseLeave(Self);
+        end;
+        if not InObject then
+          Exit;
+        FMouseInObject := True;
+        RelX := Msg^.imsg^.MouseX - obj_Left(obj);
+        RelY := Msg^.imsg^.MouseY - obj_Top(obj);
+        if Assigned(FOnMUIMouseMove) then
+          FOnMUIMouseMove(Self, RelX, RelY, EatMe);
+      end;
+      // Raw Key
+      IDCMP_RAWKEY:
+      begin
+        // Gather Values
+        IsKeyUp := (Msg^.iMsg^.Code and IECODE_UP_PREFIX) <> 0;
+        Code := Msg^.iMsg^.Code and not IECODE_UP_PREFIX;
+        Qual := Msg^.iMsg^.Qualifier;
+        IAddr := Msg^.iMsg^.IAddress;
+        // Mouse Wheel
+        if (Code = $7A) or (Code = $7B) then
+        begin
+          if Assigned(FOnMUIMouseWheel) then
+            FOnMUIMouseWheel(Self, Code = $7A, EatMe);
         end
         else
         begin
-          if Assigned(FOnMUIKeyDown) then
-            FOnMUIKeyDown(Self, Mss, Code, Buff[0], EatMe);
+          // Check the shiftstate
+          Mss := [];
+          if (Qual and IEQUALIFIER_CONTROL) <> 0 then
+            Mss := Mss + [mssCtrl];
+          if (Qual and IEQUALIFIER_LSHIFT) <> 0 then
+            Mss := Mss + [mssLShift, mssShift];
+          if (Qual and IEQUALIFIER_RSHIFT) <> 0 then
+            Mss := Mss + [mssRShift, mssShift];
+          if (Qual and IEQUALIFIER_LALT) <> 0 then
+            Mss := Mss + [mssLAlt];
+          if (Qual and IEQUALIFIER_RALT) <> 0 then
+            Mss := Mss + [mssRAlt];
+          if (Qual and IEQUALIFIER_LCOMMAND) <> 0 then
+            Mss := Mss + [mssLAmiga];
+          if (Qual and IEQUALIFIER_RCOMMAND) <> 0 then
+            Mss := Mss + [mssRAmiga];
+          // Get the actual char for it
+          Buff[0] := #0;
+          ie.ie_Class := IECLASS_RAWKEY;
+          ie.ie_SubClass := 0;
+          ie.ie_Code := Code;
+          ie.ie_Qualifier := Qual and (not (IEQUALIFIER_CONTROL or IEQUALIFIER_LALT));
+          if Assigned(IAddr) then
+            ie.ie_position.ie_addr := PPointer(IAddr)^
+          else
+            ie.ie_position.ie_addr := nil;
+          ie.ie_NextEvent := nil;
+          MapRawKey(@ie, @Buff[0], 1, nil);
+          // send message
+          if IsKeyUp then
+          begin
+            if Assigned(FOnMUIKeyUp) then
+              FOnMUIKeyUp(Self, Mss, Code, Buff[0], EatMe);
+          end
+          else
+          begin
+            if Assigned(FOnMUIKeyDown) then
+              FOnMUIKeyDown(Self, Mss, Code, Buff[0], EatMe);
+          end;
         end;
       end;
     end;
+
+  finally
+    if EatMe then
+      Result := MUI_EventHandlerRC_Eat
+    else
+      Result := DoSuperMethodA(cl,obj,msg);
   end;
-  if EatMe then
-    Result := MUI_EventHandlerRC_Eat;
+
 end;
 
 function TMUIDrawPanel.DoContextMenuBuild(cl: PIClass; Obj: PObject_; Msg: PMUIP_ContextMenuBuild): PtrUInt;
