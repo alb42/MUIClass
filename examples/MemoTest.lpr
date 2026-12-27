@@ -64,6 +64,15 @@ begin
       end;
     end;
   end;
+
+  if (ParamCount > 0) and FileExists(ParamStr(1)) then
+  try
+    FFilename := ParamStr(1);
+    Memo.Lines.LoadFromFile(FFilename);
+    Title := ExtractFilename(FFilename);
+  except
+    ;
+  end;
   Memo.Redraw; // force memo to redraw
 end;
 
@@ -155,7 +164,6 @@ begin
   OnCloseRequest  := @CloseEvent;
 
   Memo := TMUIVarMemo.Create;
-  //Memo.Lines.LoadFromFile('MemoTest.lpr');
   Memo.GutterFeatures := [gfLineNumbers];
   Memo.Highlighter := TVMHighPascal.Create;
   Memo.Parent := Self;

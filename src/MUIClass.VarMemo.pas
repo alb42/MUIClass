@@ -36,14 +36,18 @@ type
   TVMHighlighter = class
   private
     FStyles: TVMAllStyles;
+  protected
+    class function GetName: string; virtual;
   public
     constructor Create; virtual;
     destructor Destroy; override;
+
     procedure UpdateStates(FLines: TStringList); virtual; abstract;
     procedure DrawHighlightedLine(Rp: PRastPort; FLines: TStringList; LineIdx, HScrollFirst, XStart, YPos, VisCols: Integer; FFontSize: TSize); virtual; abstract;
     procedure SetTokenColor(Style: TVMTokenKind; APen: LongInt; AFontStyle: LongWord); virtual;
     procedure StyleToRP(TokenKind: TVMTokenKind; RP: PRastPort); virtual;
     property Styles: TVMAllStyles read FStyles;
+    property Name: string read GetName;
   end;
 
 
@@ -53,6 +57,8 @@ type
 
   TMUIVarMemo = class(TMUIGroup)
   private
+    DB: TDrawBuffer;
+
     FBackgroundPen: Integer;
     FChanged: Boolean;
     // Gutter
@@ -97,6 +103,8 @@ type
     procedure TextMouseDown(Sender: TObject; MouseBtn: TMUIMouseBtn; X, Y: Integer; var EatEvent: Boolean);
     procedure TextMouseMove(Sender: TObject; X, Y: Integer; var EatEvent: Boolean);
     procedure TextMouseUp(Sender: TObject; MouseBtn: TMUIMouseBtn; X, Y: Integer; var EatEvent: Boolean);
+    procedure TextMouseWheel(Sender: TObject; ScrollUp: Boolean; var EatEvent: Boolean);
+
     // conversation routines
     function CharToPixel(CharPos: TPoint): TPoint;
     function PixelToChar(PixelPos: TPoint): TPoint;
@@ -106,6 +114,7 @@ type
     procedure DeleteSelection;
 
     procedure DoCursorEvent;
+
   public
     constructor Create; override;
     destructor Destroy; override;
@@ -200,7 +209,7 @@ begin
   Iff := AllocIff;
   if Assigned(Iff) then
   begin
-    Iff^.iff_Stream := LongWord(OpenClipboard(ClipUnit));
+    Iff^.iff_Stream := NativeUInt(OpenClipboard(ClipUnit));
     if Iff^.iff_Stream <> 0 then
     begin
       InitIffAsClip(iff);
@@ -226,6 +235,11 @@ begin
 end;
 
 { TVMHighlighter }
+
+class function TVMHighlighter.GetName: string;
+begin
+  Result := 'None';
+end;
 
 constructor TVMHighlighter.Create;
 var
@@ -274,20 +288,35 @@ var
   CursorPix: Types.TPoint;
   HasSel: Boolean;
   SelStart, SelEnd, SelPix: TPoint;
+  LocalRP: pRastPort;
+  LocalDrawRect: TRect;
 begin
   FBlockChangeEvent := True;
   try
-    SetRast(Rp, FBackgroundPen);
+    if (DrawRect.Width  <= 0) or (DrawRect.Height <= 0) then
+      Exit;
+
+    if not Assigned(DB) or ((DB.Width <> DrawRect.Width) or (DB.Height <> DrawRect.Height) or (DB.RP^.BitMap^.Depth <> RP^.BitMap^.Depth)) then
+    begin
+      DB.Free;
+      DB := TDrawBuffer.Create(DrawRect.Width, DrawRect.Height, RP^.BitMap^.Depth, RP^.BitMap);
+      SetFont(DB.RP, RP^.Font);
+    end;
+    LocalDrawRect := DrawRect;
+    LocalDrawRect.SetLocation(0,0);
+    LocalRP := DB.RP;
+
+    SetRast(LocalRp, FBackgroundPen);
 
     FFontSize.cx := Rp^.TxWidth;
     FFontSize.cy := Rp^.TxHeight;
     if (FFontSize.cx <= 0) or (FFontSize.cy <= 0) then
       Exit;
 
-    // Draw Gutter, attention changes DrawRect if gutter is active
-    GutterDraw(RP, DrawRect);
+    // Draw Gutter, attention changes LocalDrawRect if gutter is active
+    GutterDraw(LocalRP, LocalDrawRect);
 
-    FTextRect := DrawRect;
+    FTextRect := LocalDrawRect;
     FTextRect.Left := FTextRect.Left + 2; // make some space to the border
 
     // 1. caluculate the visible rows and columns
@@ -313,10 +342,10 @@ begin
     begin
       CursorPix := CharToPixel(FCursor);
 
-      SetAPen(Rp, FTextPen);
+      SetAPen(LocalRp, FTextPen);
       // Cursor as Line
-      gfxMove(RP, CursorPix.X - 1, CursorPix.Y);
-      Draw(RP, CursorPix.X - 1, CursorPix.Y + FFontSize.cy - 1);
+      gfxMove(LocalRP, CursorPix.X - 1, CursorPix.Y);
+      Draw(LocalRP, CursorPix.X - 1, CursorPix.Y + FFontSize.cy - 1);
     end;
 
     // Selection
@@ -325,12 +354,12 @@ begin
       GetNormalizedSelection(SelStart, SelEnd);
 
     // 4. draw visible area
-    SetDrMd(Rp, JAM1);
-    YPos := FTextRect.Top + Rp^.TxBaseline;
+    SetDrMd(LocalRp, JAM1);
+    YPos := FTextRect.Top + LocalRp^.TxBaseline;
 
     for i := 0 to VisLines do
     begin
-      SetAPen(Rp, FTextPen);
+      SetAPen(LocalRp, FTextPen);
 
       LineIdx := FVScroll.First + i;
       if LineIdx >= FLines.Count then
@@ -351,9 +380,9 @@ begin
         if SelX2 > SelX1 then
         begin
           SelPix := CharToPixel(Point(SelX1, LineIdx));
-          SetAPen(Rp, FMarkerPen); // marker color (z.B. Amiga-Blue)
-          RectFill(Rp, SelPix.X, SelPix.Y, SelPix.X + ((SelX2 - SelX1) * FFontSize.cx) - 1, SelPix.Y + FFontSize.cy - 1);
-          SetAPen(RP, FTextPen);
+          SetAPen(LocalRp, FMarkerPen); // marker color (z.B. Amiga-Blue)
+          RectFill(LocalRp, SelPix.X, SelPix.Y, SelPix.X + ((SelX2 - SelX1) * FFontSize.cx) - 1, SelPix.Y + FFontSize.cy - 1);
+          SetAPen(LocalRP, FTextPen);
         end;
       end;
 
@@ -361,22 +390,23 @@ begin
       // cut text from FHScroll.First
       if Length(Txt) > FHScroll.First then
       begin
-        SetDrMd(RP, JAM1);
+        SetDrMd(LocalRP, JAM1);
         if Assigned(FHighLighter) then
         begin
-          FHighLighter.DrawHighlightedLine(RP, FLines, LineIdx, FHScroll.First, FTextRect.Left, YPos, VisCols, FFontSize);
+          FHighLighter.DrawHighlightedLine(LocalRP, FLines, LineIdx, FHScroll.First, FTextRect.Left, YPos, VisCols, FFontSize);
         end
         else
         begin
           VisTxt := Copy(Txt, FHScroll.First + 1, VisCols + 1); // one basiert... thats why +1
-          GfxMove(Rp, FTextRect.Left, YPos);
-          GfxText(Rp, PChar(VisTxt), Length(VisTxt));
+          GfxMove(LocalRp, FTextRect.Left, YPos);
+          GfxText(LocalRp, PChar(VisTxt), Length(VisTxt));
         end;
       end;
 
       Inc(YPos, FFontSize.cy);
     end;
 
+    DB.DrawToRastPort(DrawRect.Left, DrawRect.Top, RP);
   finally
     FBlockChangeEvent := False;
   end;
@@ -466,7 +496,7 @@ begin
         Break;
 
       LineNum := LineIdx + 1; //
-      if (LineNum = 1) or ((LineNum mod 5) = 0) then
+      if (LineNum = 1) or ((LineNum mod 5) = 0) or (LineNum - 1 = FCursor.Y) then
         NumStr := IntToStr(LineNum)
       else
         NumStr := '.';
@@ -659,13 +689,13 @@ begin
             begin
               NumRemoved := 0;
               s := FLines[i];
-              if Length(s) > 1 then
+              if Length(s) >= 1 then
                 if s[1] = ' ' then
                 begin
                   Inc(NumRemoved);
                   Delete(s, 1, 1);
                 end;
-              if Length(s) > 1 then
+              if Length(s) >= 1 then
                 if s[1] = ' ' then
                 begin
                   Inc(NumRemoved);
@@ -753,6 +783,13 @@ begin
         finally
           FLines.EndUpdate;
         end;
+      end
+      else
+      begin
+        Insert(Key, Line, FCursor.X + 1);
+        FLines[FCursor.Y] := Line;
+        Inc(FCursor.X);
+        FSelAnchor := FCursor;
       end;
     end;
     #32..#126, #160..#255: begin // Normal chars
@@ -887,6 +924,15 @@ begin
     FOnCursorMove(Self);
 end;
 
+procedure TMUIVarMemo.TextMouseWheel(Sender: TObject; ScrollUp: Boolean; var EatEvent: Boolean);
+begin
+  EatEvent := True;
+  if ScrollUp then
+    FVScroll.First := Max(0, FVScroll.First - 3)
+  else
+    FVScroll.First := Min(FVScroll.Entries, FVScroll.First + 3)
+end;
+
 procedure TMUIVarMemo.TextMouseMove(Sender: TObject; X, Y: Integer; var EatEvent: Boolean);
 begin
   if FSelecting and (FLines.Count > 0) then
@@ -915,6 +961,7 @@ constructor TMUIVarMemo.Create;
 begin
   inherited Create;
   // Inits
+  DB := nil;
   FSelecting := False;
   FCursor := Point(0, 0);
   FSelAnchor := FCursor;
@@ -938,12 +985,14 @@ begin
 
   FTextEdit := TMUIDrawPanel.Create;
   FTextEdit.Font := MUIV_Font_Fixed;
-  FTextEdit.CycleChain := 1;
+  //FTextEdit.CycleChain := 1;
+  FTextEdit.FillArea := False;
   FTextEdit.OnDrawObject  := @DrawTextEdit;
   FTextEdit.OnMouseDown  := @TextMouseDown;
   FTextEdit.OnKeyDown  := @TextKeyDown;
   FTextEdit.OnMouseMove  := @TextMouseMove;
   FTextEdit.OnMouseUp   := @TextMouseUp;
+  FTextEdit.OnMouseWheel := @TextMouseWheel;
   FTextEdit.Parent := Self;
 
   FVScroll := TMUIScrollbar.Create;
@@ -966,6 +1015,7 @@ destructor TMUIVarMemo.Destroy;
 begin
   FLines.Free;
   FHighLighter.Free;
+  DB.Free;
   inherited Destroy;
 end;
 

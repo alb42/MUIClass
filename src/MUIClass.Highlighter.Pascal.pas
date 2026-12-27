@@ -14,6 +14,8 @@ type
   { TVMHighPascal }
 
   TVMHighPascal = class(TVMHighlighter)
+  protected
+    class function GetName: string; override;
   public
     procedure UpdateStates(FLines: TStringList); override;
     procedure DrawHighlightedLine(Rp: PRastPort; FLines: TStringList; LineIdx, HScrollFirst, XStart, YPos, VisCols: Integer; FFontSize: TSize); override;
@@ -48,6 +50,11 @@ end;
 
 
 { TVMHighPascal }
+
+class function TVMHighPascal.GetName: string;
+begin
+  Result:= 'Pascal';
+end;
 
 procedure TVMHighPascal.UpdateStates(FLines: TStringList);
 var
