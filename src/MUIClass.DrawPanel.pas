@@ -666,9 +666,16 @@ var
   {$endif}
 begin
   EatMe := False;
-  // is the Pointer in the Object? mouse down only accept there
   try
-    InObject :=  OBJ_IsInObject(Msg^.Imsg^.MouseX, Msg^.Imsg^.MouseY, Obj) and not Boolean(MH_Get(Obj_Win(Obj), MUIA_Window_Sleep));
+    // if the bit $4000 is not set the object is not visible currently
+    if (OBJ_Flags(Obj) and $4000) = 0 then
+      Exit;
+    //
+    InObject := True;
+    // is the Pointer in the Object? mouse down only accept there
+    if Msg^.imsg^.IClass in [IDCMP_MOUSEBUTTONS, IDCMP_MOUSEMOVE] then
+      InObject := OBJ_IsInObject(Msg^.Imsg^.MouseX, Msg^.Imsg^.MouseY, Obj) and not Boolean(MH_Get(Obj_Win(Obj), MUIA_Window_Sleep));
+    //
     case Msg^.imsg^.IClass of
       // Mouse Buttons
       IDCMP_MOUSEBUTTONS:
