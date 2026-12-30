@@ -105,6 +105,7 @@ type
 
   TMUIDrawPanel = class(TMUIArea)
   private
+    FIsVis: Boolean;
     // Min Max
     FMinWidth: Integer;
     FMinHeight: Integer;
@@ -485,6 +486,7 @@ end;
 constructor TMUIDrawPanel.Create;
 begin
   inherited Create;
+  FIsVis := False;
   FMouseInObject := False;
   // Basic min max settings
   FMinWidth := 0;
@@ -667,8 +669,7 @@ var
 begin
   EatMe := False;
   try
-    // if the bit $4000 is not set the object is not visible currently
-    if (OBJ_Flags(Obj) and $4000) = 0 then
+    if not FIsVis then
       Exit;
     //
     InObject := True;
@@ -861,6 +862,17 @@ end;
 function TMUIDrawPanel.MUIEvent(cl: PIClass; Obj: PObject_; Msg: intuition.PMsg): PtrUInt;
 begin
   case Msg^.MethodID of
+    MUIM_Show: // remember Show state for Handle Event
+    begin
+      Result := DoSuperMethodA(cl, obj, msg);
+      if Result <> 0 then
+        FIsVis := True;
+    end;
+    MUIM_Hide:
+    begin
+      FIsVis := False;
+      Result := DoSuperMethodA(cl, obj, msg);
+    end;
     MUIM_Setup: Result := DoSetup(cl, Obj, Pointer(Msg));
     MUIM_Cleanup: Result := DoCleanup(cl, Obj, Pointer(Msg));
     //
@@ -883,6 +895,8 @@ var
 begin
   try
     case Msg^.MethodID of
+      MUIM_Show,
+      MUIM_Hide,
       MUIM_Setup,
       MUIM_Cleanup,
       MUIM_AskMinMax,
